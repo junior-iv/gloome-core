@@ -151,8 +151,9 @@ def execute_all_actions(newick_tree: Union[str, Tree], file_path: Union[str, Pat
                         number_datasets: int = 100
                         ) -> Union[Dict[str, str], Path]:
     result_data = {}
+    taking_into_coefficient = newick_tree.coefficient_bl != 1
     if actions is None or actions.get('draw_tree', False):
-        result_data.update({'draw_tree': draw_tree(newick_tree)})
+        result_data.update({'draw_tree': newick_tree.get_d3_structure(taking_into_coefficient=taking_into_coefficient)})
     if actions is None or actions.get('compute_likelihood_of_tree', False):
         result_data.update({'compute_likelihood_of_tree': compute_likelihood_of_tree(newick_tree)})
     if actions is None or actions.get('create_all_file_types', False):
@@ -265,7 +266,8 @@ def create_all_file_types(newick_tree: Union[str, Tree], file_path: Union[str, P
                                                       with_internal_nodes=True)})
     if selected_files.get('file_phylogenetic_distance_matrix_svg', False):
         result.update({'Phylogenetic distance matrix (svg)': newick_tree.tree_to_phylogenetic_distance_matrix(
-                           file_name=f'{file_path}/PhylogeneticDistanceMatrix.svg')})
+                           file_name=f'{file_path}/PhylogeneticDistanceMatrix.svg',
+                           taking_into_coefficient=taking_into_coefficient)})
         matrix_note = newick_tree.get_matrix_note()
         if matrix_note:
             notes['Phylogenetic distance matrix (svg)'] = matrix_note
@@ -315,12 +317,15 @@ def create_all_file_types(newick_tree: Union[str, Tree], file_path: Union[str, P
     return result
 
 
-def draw_tree(newick_tree: Tree) -> Union[List[Any], str]:
-    result = [newick_tree.get_json_structure(),
-              newick_tree.get_json_structure(return_table=True),
+def draw_tree(newick_tree: Tree, taking_into_coefficient: bool = True) -> Union[List[Any], str]:
+    result = [newick_tree.get_json_structure(taking_into_coefficient=taking_into_coefficient),
+              newick_tree.get_json_structure(taking_into_coefficient=taking_into_coefficient,
+                                             return_table=True),
               newick_tree.get_columns_list_for_sorting(),
               {'Size factor': min(1 + newick_tree.get_leaves_count() // 9, 6)},
-              newick_tree.get_json_structure(return_table=True, mode='branch'),
+              newick_tree.get_json_structure(taking_into_coefficient=taking_into_coefficient,
+                                             return_table=True,
+                                             mode='branch'),
               newick_tree.get_columns_list_for_sorting(mode='branch'),
               {'Sequence length': len(tuple(newick_tree.msa.values())[0])}]
 
