@@ -10,11 +10,16 @@ from numpy import ndarray
 
 from gloome.tree.tree import Tree
 
+OPTIMIZATION_METHODS = [('joint', 'all parameters at once'),
+                        ('cyclic', 'one at a time, until convergence'),
+                        ]
+VALID_OPTIMIZATION_METHODS = tuple(method for method, _ in OPTIMIZATION_METHODS)
+FILE_NOTES_KEY = 'File notes'
 SELECTED_FILES = {'file_interactive_tree_html': True,
                   'file_newick_tree_png': True,
                   'file_phylogenetic_distance_matrix_svg': True,
                   'file_sequence_identity_matrix_svg': True,
-                  'file_binary_mapping_svg': False,
+                  'file_binary_mapping_svg': True,
                   'file_branch_length_models_tsv': True,
                   'file_table_of_coevolution_tsv': True,
                   'file_simulated_datasets_fastas': True,
@@ -30,7 +35,8 @@ SELECTED_FILES = {'file_interactive_tree_html': True,
                   'file_table_of_attributes_tsv': True,
                   'file_table_of_parsimony_and_homoplasy_scores_tsv': True,
                   'file_phylogenetic_tree_nwk': True,
-                  'file_all_nodes_fasta': True}
+                  'file_all_nodes_fasta': True,
+                  }
 
 
 def get_digit(data: str) -> Union[int, float, str]:
@@ -349,8 +355,8 @@ def get_leaves(data) -> List[str]:
 
 def check_data(*args) -> List[Tuple[str, str]]:
     err_list = []
-    newick_text = args[0].strip()
-    msa = args[1].strip()
+    newick_text = str(args[0]).strip()
+    msa = str(args[1]).strip()
     categories_quantity = int(args[2])
     alpha = float(args[3])
     pi_1 = float(args[4])
@@ -379,8 +385,8 @@ def check_data(*args) -> List[Tuple[str, str]]:
     file_table_of_attributes_tsv = bool(args[27])
     file_table_of_parsimony_and_homoplasy_scores_tsv = bool(args[28])
     file_phylogenetic_tree_nwk = bool(args[29])
-    rooting_method = args[30].strip()
-    leaf = args[31].strip()
+    rooting_method = str(args[30]).strip().lower()
+    leaf = str(args[31]).strip()
     is_optimize_bl_per_branch = bool(args[32])
     file_branch_length_models_tsv = bool(args[33])
     branch_length_min_bound = float(args[34])
@@ -389,6 +395,7 @@ def check_data(*args) -> List[Tuple[str, str]]:
     file_phylogenetic_distance_matrix_svg = bool(args[37])
     file_sequence_identity_matrix_svg = bool(args[38])
     file_binary_mapping_svg = bool(args[39])
+    optimization_method = str(args[40]).strip().lower()
 
     if not isinstance(categories_quantity, int) or not 1 <= categories_quantity <= 16:
         err_list.append((f'Number of rate categories value error [ {categories_quantity} ]',
@@ -400,9 +407,15 @@ def check_data(*args) -> List[Tuple[str, str]]:
     if not isinstance(pi_1, float) or not 0.001 <= pi_1 <= 0.999:
         err_list.append((f'π1 value error [ {pi_1} ]', f'The value must be between 0.001 and 0.999.'))
 
-    if not isinstance(coefficient_bl, float) or not 0.1 <= coefficient_bl <= 10:
+    # A fixed coefficient may be far from 1 when the tree is not in expected changes per character (e.g. millions of
+    # years); when it is optimized, its bounds follow the input tree (Tree.get_coefficient_bl_bounds).
+    if not isinstance(coefficient_bl, float) or not 1e-5 <= coefficient_bl <= 1e5:
         err_list.append((f'Branch lengths (BL) coefficient value error [ {coefficient_bl} ]',
-                         f'The value must be between 0.1 and 10.'))
+                         f'The value must be between 0.00001 and 100000.'))
+
+    if optimization_method not in VALID_OPTIMIZATION_METHODS:
+        err_list.append((f'Optimization method value error [ {optimization_method} ]',
+                         f'The value must be one of: {", ".join(VALID_OPTIMIZATION_METHODS)}.'))
 
     if not isinstance(branch_length_min_bound, float) or not 0.0001 <= branch_length_min_bound <= 1.0:
         err_list.append((f'Minimum branch length value error [ {branch_length_min_bound} ]',
